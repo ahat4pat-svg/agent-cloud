@@ -46,8 +46,11 @@ def friendly_imap_error(exc, provider="", host=""):
     gmail = prov == "gmail" or "gmail" in h or "google" in h
     yahoo = prov == "yahoo" or "yahoo" in h
     outlook = prov == "outlook" or "office365" in h or "outlook" in h or "hotmail" in h
-    if isinstance(exc, ReadOnlyViolation) or isinstance(exc, (UnicodeError, ValueError)):
-        return "Le mot de passe contient un caractère que le courriel n'accepte pas. Effacez le champ, collez le code de nouveau, sans espaces, puis réessayez."
+    print("[mail-error]", type(exc).__name__, re.sub(r"\s+", " ", raw)[:120], flush=True)    # class + short message for the server logs (never the password: it is not part of these errors)
+    if isinstance(exc, UnicodeError):
+        return "L'adresse du serveur ou l'adresse courriel contient un caractère que le courriel n'accepte pas. Effacez-la, réécrivez-la à la main, puis réessayez."
+    if isinstance(exc, ReadOnlyViolation) or isinstance(exc, ValueError):
+        return "Les informations de ce compte ne sont pas utilisables. Retirez le compte, puis ajoutez-le de nouveau en collant le code de 16 lettres sans espaces."
     if "application-specific password" in low or "app password" in low or "application specific password" in low:
         return "Il faut un mot de passe d'application, pas le mot de passe habituel. Activez d'abord la validation en 2 étapes, puis créez le code de 16 lettres (voir les 3 étapes ci-dessous)."
     if "web login required" in low or "log in via your web browser" in low or "please log in" in low:
