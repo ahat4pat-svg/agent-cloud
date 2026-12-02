@@ -1,0 +1,16 @@
+model:
+  default: openai
+  provider: custom
+  base_url: http://127.0.0.1:8766/v1
+  api_key: none
+_config_version: 33
+platform_toolsets:
+  cli:
+    - code_execution
+    - file
+    - memory
+    - terminal
+mcp_servers:
+  mail-readonly:
+    command: python3
+    args: [/app/mail_readonly.py]

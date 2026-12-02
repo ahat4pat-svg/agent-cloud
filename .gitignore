@@ -1,0 +1,7 @@
+.env
+*.jsonl
+__pycache__/
+home-complet/
+workdir/
+access-token*
+*.log

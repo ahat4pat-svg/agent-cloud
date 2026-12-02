@@ -1,0 +1,36 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Agent complet</title>
+<style>*{box-sizing:border-box}body{font:15px system-ui;margin:0;background:#f3f4f6;color:#111}#app{display:grid;grid-template-columns:1fr 320px;height:100vh}
+#chat{display:flex;flex-direction:column;min-width:0}header{background:#111827;color:#fff;padding:10px 14px;display:flex;justify-content:space-between;align-items:center}header small{opacity:.7}
+#m{flex:1;overflow:auto;padding:12px}.b{max-width:85%;padding:9px 12px;margin:6px 0;border-radius:12px;white-space:pre-wrap;word-wrap:break-word}.u{background:#2563eb;color:#fff;margin-left:auto}.a{background:#fff}
+.b a{color:#2563eb;font-weight:600}.bar{display:flex;gap:6px;padding:10px;background:#fff;border-top:1px solid #ddd}textarea{flex:1;padding:10px;font:inherit;border:1px solid #bbb;border-radius:8px;resize:none;height:54px}
+button{padding:8px 14px;border:0;background:#2563eb;color:#fff;border-radius:8px;font:inherit;cursor:pointer}button.g{background:#6b7280}
+#side{background:#fff;border-left:1px solid #ddd;overflow:auto;padding:12px}h3{margin:14px 0 6px;font-size:14px}ul{padding-left:18px;margin:4px 0}li{margin:3px 0}
+input{width:100%;padding:7px;border:1px solid #bbb;border-radius:6px;margin:2px 0;font:inherit}.k{font-size:13px;margin-top:6px}.ok{color:#047857}.no{color:#b91c1c}.f a{display:block;font-size:13px;padding:2px 0}
+@media(max-width:800px){#app{grid-template-columns:1fr}#side{display:none}}</style>
+<div id=app><div id=chat><header><b>Agent complet</b><small id=st>…</small></header><div id=m></div>
+<div class=bar><button class=g onclick="up.click()" title="Téléverser un fichier (xlsx, csv, pdf…)">📎</button><input type=file id=up hidden multiple>
+<textarea id=t placeholder="Dis-moi quoi faire… (Entrée = envoyer)"></textarea><button id=go>Envoyer</button></div></div>
+<div id=side><h3>Ce que cet agent peut faire</h3><ul>
+<li>Exécuter tes instructions en plusieurs étapes, en autonomie.</li><li>Créer des fichiers Excel (.xlsx avec formules), CSV, PDF, texte.</li><li>Lire, résumer et analyser les fichiers que tu téléverses (📎).</li>
+<li>Écrire et lancer du code (Python) pour calculer, nettoyer, convertir.</li><li>Lire tes courriels en LECTURE SEULE (après que tu aies collé l'accès ci-dessous).</li>
+<li>Se souvenir de tes préférences d'une conversation à l'autre.</li><li>Utiliser une clé API que tu colles ci-dessous (jamais dans le chat).</li><li>Ne peut PAS envoyer de courriel, payer, ni supprimer en dehors de ses dossiers.</li>
+<li>Livrables dans « Fichiers produits » ci-dessous, à télécharger.</li><li>Cerveau: voir l'état en haut (provisoire gratuit ou OpenRouter).</li></ul>
+<h3>Fichiers produits</h3><div class=f id=fo></div><h3>Clés / accès (restent sur le serveur)</h3><div id=ks></div>
+<div class=k>Ajouter/remplacer :<input id=kn placeholder="NOM (ex. OPENROUTER_API_KEY)"><input id=kv type=password placeholder="valeur secrète"><button onclick=sk()>Enregistrer</button></div>
+<div class=k style="color:#555">Courriel lecture seule : IMAP_HOST (ex. imap.gmail.com), IMAP_USER, IMAP_APP_PASSWORD (mot de passe d'application).</div></div></div>
+<script>
+const sid=localStorage.sid||(localStorage.sid=Math.random().toString(36).slice(2)),$=id=>document.getElementById(id);
+function add(h,c){const d=document.createElement('div');d.className='b '+c;d.innerHTML=h;$('m').appendChild(d);$('m').scrollTop=1e9;return d}
+const esc=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+add("Bonjour. Dis-moi quoi faire (ex.: « fais-moi un rapport Excel de 10 lignes »). Tu peux téléverser un fichier avec 📎.",'a');
+async function send(){const msg=$('t').value.trim();if(!msg)return;$('t').value='';add(esc(msg),'u');const w=add('… en cours (peut prendre 10 s à quelques minutes)','a');
+ const r=await(await fetch('/api/send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sid,message:msg})})).json();
+ for(;;){await new Promise(r=>setTimeout(r,2500));const j=await(await fetch('/api/job/'+r.job)).json();if(j.done){let h=esc(j.reply);(j.files||[]).forEach(f=>h+='\n📄 <a href="/files/outputs/'+encodeURIComponent(f)+'">'+esc(f)+'</a>');w.innerHTML=h;files();break}}}
+$('go').onclick=send;$('t').onkeydown=e=>{if(e.key=='Enter'&&!e.shiftKey){e.preventDefault();send()}};
+$('up').onchange=async()=>{for(const f of $('up').files){const fd=new FormData();fd.append('file',f);const r=await(await fetch('/api/upload',{method:'POST',body:fd})).json();add('📎 Fichier reçu: '+esc(r.saved)+'  (dis-moi quoi en faire)','a')}};
+async function files(){const j=await(await fetch('/api/files')).json();$('fo').innerHTML=j.outputs.map(f=>'<a href="/files/outputs/'+encodeURIComponent(f)+'">'+esc(f)+'</a>').join('')||'(aucun pour l\'instant)'}
+async function keys(){const j=await(await fetch('/api/settings')).json();$('ks').innerHTML=j.keys.map(k=>'<div class=k>'+k.name+' : <span class='+(k.set?'ok':'no')+'>'+(k.set?'enregistrée '+k.hint:'manquante')+'</span></div>').join('')}
+async function sk(){await fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:$('kn').value,value:$('kv').value})});$('kv').value='';keys();stat()}
+async function stat(){const j=await(await fetch('/api/status')).json();$('st').textContent='cerveau: '+j.llm}
+files();keys();stat();
+</script>
