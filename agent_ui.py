@@ -22,6 +22,9 @@ UISET = os.path.join(DATA, "ui-settings.json"); MAILF = os.path.join(DATA, "mail
 DEFAULT_NAME = "Mon agent"
 PROVIDERS = {"gmail": ("Gmail", "imap.gmail.com"), "yahoo": ("Yahoo", "imap.mail.yahoo.com"), "outlook": ("Outlook", "outlook.office365.com"), "other": ("Autre", "")}
 INLINE_TYPES = ("application/pdf", "image/", "text/plain")
+for _ext, _mt in ((".xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"), (".docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
+                  (".pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation"), (".csv", "text/csv"), (".heic", "image/heic"), (".json", "application/json")):
+    mimetypes.add_type(_mt, _ext)
 app = FastAPI(); jobs = {}; sess = {}; fails = {}
 LOGIN = """<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name=robots content=noindex><title>Accès</title>
 <body style="font:16px system-ui;background:#f3f4f6;display:grid;place-items:center;min-height:100vh;margin:0"><div style="background:#fff;padding:24px;border-radius:12px;width:320px">
