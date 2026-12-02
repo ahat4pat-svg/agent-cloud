@@ -3,7 +3,7 @@ READ-ONLY mail tools for the agent (IMAP over SSL, several accounts).
 Safety by construction:
  - the connection class only lets a short whitelist of IMAP commands leave the process (LOGIN, CAPABILITY, LIST, EXAMINE, SEARCH,
    FETCH with BODY.PEEK only, LOGOUT, NOOP). STORE / COPY / MOVE / APPEND / EXPUNGE / DELETE / CREATE / RENAME / SELECT (read-write)
-   / FETCH that would set \\Seen are refused before anything is sent. Folders are always opened with EXAMINE.
+   / FETCH that would set \\Seen are refused before anything is sent; CR/LF/NUL in any argument is refused too. Folders are always opened with EXAMINE.
  - there is no SMTP code at all: it cannot send anything.
 """
 import imaplib, re
@@ -18,9 +18,11 @@ class ReadOnlyIMAP(imaplib.IMAP4_SSL):
     def _command(self, name, *args):
         n = name.upper()
         for i, a in enumerate(args):
-            if isinstance(a, (bytes, bytearray)) or (isinstance(a, str) and re.search(r"[\r\n\x00]", a)):
-                bad = sorted({hex(ord(ch)) for ch in a if ch in "\r\n\x00"}) if isinstance(a, str) else []
-                raise ReadOnlyViolation(f"refused: literal or control characters in a command [{n} arg{i} {type(a).__name__} len={len(a)} chars={bad}]")
+            # newer Python versions hand the LOGIN user name over as bytes, so bytes are fine; what is refused is CR / LF / NUL (command injection)
+            t = a.decode("latin-1") if isinstance(a, (bytes, bytearray)) else a
+            if isinstance(t, str) and re.search(r"[\r\n\x00]", t):
+                bad = sorted({hex(ord(ch)) for ch in t if ch in "\r\n\x00"})
+                raise ReadOnlyViolation(f"refused: control characters in a command [{n} arg{i} {type(a).__name__} len={len(a)} chars={bad}]")
         if n not in ALLOWED: raise ReadOnlyViolation(f"refused: IMAP command {n} is not allowed (read-only)")
         if n == "UID":
             sub = str(args[0]).upper() if args else ""
