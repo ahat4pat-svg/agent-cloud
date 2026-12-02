@@ -17,9 +17,10 @@ class ReadOnlyIMAP(imaplib.IMAP4_SSL):
     sent_commands = None   # for tests: list of (name, firstarg)
     def _command(self, name, *args):
         n = name.upper()
-        for a in args:
+        for i, a in enumerate(args):
             if isinstance(a, (bytes, bytearray)) or (isinstance(a, str) and re.search(r"[\r\n\x00]", a)):
-                raise ReadOnlyViolation("refused: literal or control characters in a command")
+                bad = sorted({hex(ord(ch)) for ch in a if ch in "\r\n\x00"}) if isinstance(a, str) else []
+                raise ReadOnlyViolation(f"refused: literal or control characters in a command [{n} arg{i} {type(a).__name__} len={len(a)} chars={bad}]")
         if n not in ALLOWED: raise ReadOnlyViolation(f"refused: IMAP command {n} is not allowed (read-only)")
         if n == "UID":
             sub = str(args[0]).upper() if args else ""
