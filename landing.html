@@ -1,0 +1,131 @@
+<!doctype html><html lang=fr><head><meta charset=utf-8>
+<meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name=robots content="noindex,nofollow"><meta name=theme-color content="__COLOR_DARK__"><meta name=format-detection content="telephone=no">
+<link rel=apple-touch-icon href=/apple-touch-icon.png><link rel=icon href=/icon-192.png type=image/png>
+<title>__BRAND__ · Bienvenue</title>
+<style>
+:root{--b:__COLOR__;--bd:__COLOR_DARK__;--bt:__COLOR_TINT__;--ink:#161410;--paper:#faf7f2;--line:#e4dcd0;--mut:#5c564e;--serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;--sans:-apple-system,"Avenir Next","Segoe UI",system-ui,sans-serif}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.5 var(--sans);padding:0 calc(16px + env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left))}
+.w{max-width:680px;margin:0 auto}
+.top{display:flex;align-items:center;gap:10px;padding:calc(14px + env(safe-area-inset-top)) 0 4px}
+.logo{width:44px;height:44px;border-radius:12px;background:var(--bd);color:#fff;display:grid;place-items:center;font:700 15px/1 var(--sans);letter-spacing:.3px;flex:none;overflow:hidden}
+.brand{font-weight:700;font-size:18px;flex:1}
+.lang{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:999px;padding:8px 14px;min-height:40px;font:600 14px var(--sans);cursor:pointer}
+h1{font:700 34px/1.12 var(--serif);margin:22px 0 8px;letter-spacing:-.3px}
+.lead{font-size:19px;color:var(--mut);margin:0 0 20px}
+.card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:18px;margin:14px 0;box-shadow:0 1px 2px #0001}
+.card h2{font:700 22px/1.2 var(--serif);margin:0 0 4px}
+.sub{color:var(--mut);margin:0 0 12px;font-size:16px}
+input{width:100%;padding:14px;font:inherit;font-size:17px;border:1px solid #bdb4a6;border-radius:12px;background:#fff;color:var(--ink)}
+input:focus{outline:3px solid var(--bt);border-color:var(--b)}
+.btn{display:block;width:100%;margin-top:10px;min-height:52px;border:0;border-radius:12px;background:var(--b);color:#fff;font:700 17px var(--sans);cursor:pointer;touch-action:manipulation}
+.btn:active{background:var(--bd)}
+#e{color:#b91c1c;min-height:22px;margin-top:8px;font-size:15px}
+.hint{font-size:15px;color:var(--mut);margin:10px 0 0}
+ol.s{list-style:none;padding:0;margin:8px 0 0;counter-reset:n}
+ol.s>li{counter-increment:n;position:relative;padding:12px 0 12px 48px;border-top:1px solid var(--line);min-height:56px}
+ol.s>li:first-child{border-top:0}
+ol.s>li:before{content:counter(n);position:absolute;left:0;top:12px;width:34px;height:34px;border-radius:50%;background:var(--bt);color:var(--bd);font:700 17px/34px var(--sans);text-align:center}
+ol.s b{display:block}
+.tabs{display:flex;gap:6px;margin:10px 0 4px;background:var(--bt);padding:5px;border-radius:14px}
+.tabs button{flex:1;min-height:46px;border:0;border-radius:10px;background:transparent;color:var(--bd);font:600 15px var(--sans);cursor:pointer;touch-action:manipulation}
+.tabs button[aria-selected=true]{background:#fff;box-shadow:0 1px 3px #0002}
+.pane{display:none}.pane.on{display:block}
+.mock{display:inline-flex;align-items:center;gap:8px;background:#f1efeb;border:1px solid #d9d3c9;border-radius:10px;padding:6px 12px;margin-top:6px;font-size:15px;font-weight:600;color:#222;max-width:100%}
+.mock svg{flex:none}
+.mock.go{background:#0a84ff;border-color:#0a84ff;color:#fff}
+.ico{vertical-align:-5px}
+.note{background:var(--bt);color:var(--bd);border-radius:12px;padding:10px 14px;font-size:15px;margin-top:10px}
+.trust{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.trust li{display:flex;gap:10px;align-items:flex-start;font-size:16px}
+.trust li>span:first-child{flex:none}.trust li>span:last-child{min-width:0}
+footer{color:var(--mut);font-size:14px;text-align:center;margin-top:26px}
+@media(min-width:760px){h1{font-size:44px}.w{max-width:720px}}
+</style></head><body><div class=w>
+<div class=top><div class=logo aria-hidden=true>__LOGO__</div><div class=brand>__BRAND__</div><button class=lang id=lang type=button>English</button></div>
+
+<h1 data-en="Your assistant is ready.">Votre assistant est prêt.</h1>
+<p class=lead data-en="Tell it what to do, like in a text message.">Dites-lui quoi faire, comme dans un message texte.</p>
+
+<section class=card id=entrer>
+<h2 data-en="Sign in">Entrer</h2>
+<p class=sub data-en="Enter the password you chose.">Entrez le mot de passe que vous avez choisi.</p>
+<input id=p type=password autocomplete=current-password placeholder="Mot de passe" data-enph="Password" aria-label="Mot de passe">
+<button class=btn id=go type=button data-en="Enter">Entrer</button><div id=e role=alert></div>
+<p class=hint data-en="First time? Open the link we emailed you, then pick your own password.">Première fois ? Ouvrez le lien reçu par courriel, puis choisissez votre propre mot de passe.</p>
+</section>
+
+<section class=card>
+<h2 data-en="How to sign in">Comment se connecter</h2>
+<ol class=s>
+<li><b data-en="First time: open your link">Première fois : ouvrez votre lien</b><span data-en="It is in the email we sent you. You will be asked to choose a password (8 characters or more).">Il est dans le courriel que nous vous avons envoyé. On vous demande de choisir un mot de passe (8 caractères ou plus).</span></li>
+<li><b data-en="You choose your password">Vous choisissez votre mot de passe</b><span data-en="Only you know it. We never see it and never send it to you.">Vous seul le connaissez. Nous ne le voyons pas et nous ne vous l'envoyons jamais.</span></li>
+<li><b data-en="Next times: this page">Les fois suivantes : cette page</b><span data-en="Type your password above and tap Enter.">Tapez votre mot de passe plus haut et touchez Entrer.</span></li>
+</ol>
+<div class=note data-en="Forgot it? __HELP_EN__">Mot de passe oublié ? __HELP_FR__</div>
+</section>
+
+<section class=card id=ecran-accueil>
+<h2 data-en="Put it on your home screen">Mettez-le sur votre écran d'accueil</h2>
+<p class=sub data-en="One tap to open it, like an app. Takes 20 seconds.">Un seul toucher pour l'ouvrir, comme une application. Ça prend 20 secondes.</p>
+<div class=tabs role=tablist>
+<button role=tab id=tb-ios aria-selected=false data-p=ios>iPhone</button>
+<button role=tab id=tb-and aria-selected=false data-p=and>Android</button>
+<button role=tab id=tb-pc aria-selected=false data-p=pc data-en="Computer">Ordinateur</button></div>
+
+<div class=pane id=p-ios>
+<ol class=s>
+<li><b data-en="Open the link in Safari">Ouvrez le lien dans Safari</b><span data-en="Not inside an email or Messenger app. If it opened there, tap “Open in Safari”.">Pas dans une application de courriel ou de messages. Si ça s'est ouvert là, touchez « Ouvrir dans Safari ».</span></li>
+<li><b data-en="Tap Share">Touchez Partager</b><span data-en="The square with an arrow pointing up. If you only see three dots, tap them first.">Le carré avec une flèche vers le haut. Si vous ne voyez que trois points, touchez-les d'abord.</span><br>
+<span class=mock><svg class=ico width=22 height=24 viewBox="0 0 22 26" fill=none stroke="#0a84ff" stroke-width=2 stroke-linecap=round stroke-linejoin=round><path d="M11 16V2M6 7l5-5 5 5"/><path d="M6 10H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V12a2 2 0 0 0-2-2h-2"/></svg><span data-en="Share">Partager</span></span></li>
+<li><b data-en="Tap “Add to Home Screen”">Touchez « Sur l'écran d'accueil »</b><span data-en="Scroll down the list if you don't see it.">Faites défiler la liste si vous ne le voyez pas.</span><br>
+<span class=mock><svg class=ico width=22 height=22 viewBox="0 0 24 24" fill=none stroke="#222" stroke-width=2 stroke-linecap=round><rect x=3 y=3 width=18 height=18 rx=4 /><path d="M12 8v8M8 12h8"/></svg><span data-en="Add to Home Screen">Sur l'écran d'accueil</span></span></li>
+<li><b data-en="Tap Add">Touchez Ajouter</b><span data-en="Top right. The icon now sits on your home screen.">En haut à droite. L'icône est maintenant sur votre écran d'accueil.</span><br><span class="mock go" data-en="Add">Ajouter</span></li>
+</ol>
+<div class=note data-en="If the icon asks for your password again the first time, that is normal on iPhone. Enter it once.">Si l'icône redemande le mot de passe la première fois, c'est normal sur iPhone. Entrez-le une fois.</div>
+</div>
+
+<div class=pane id=p-and>
+<ol class=s>
+<li><b data-en="Open the link in Chrome">Ouvrez le lien dans Chrome</b><span data-en="If it opened in another app, use “Open in Chrome”.">Si ça s'est ouvert dans une autre application, choisissez « Ouvrir dans Chrome ».</span></li>
+<li><b data-en="Tap the menu">Touchez le menu</b><span data-en="Three dots, top right.">Les trois points, en haut à droite.</span><br><span class=mock><svg class=ico width=22 height=22 viewBox="0 0 24 24" fill="#222"><circle cx=12 cy=5 r=2.2 /><circle cx=12 cy=12 r=2.2 /><circle cx=12 cy=19 r=2.2 /></svg><span data-en="Menu">Menu</span></span></li>
+<li><b data-en="Tap “Add to Home screen”">Touchez « Ajouter à l'écran d'accueil »</b><span data-en="You may see “Install app” instead: it does the same thing.">Vous verrez peut-être « Installer l'application » : c'est la même chose.</span></li>
+<li><b data-en="Confirm">Confirmez</b><span data-en="Tap Add (or Install). Done.">Touchez Ajouter (ou Installer). C'est fait.</span></li>
+</ol></div>
+
+<div class=pane id=p-pc>
+<ol class=s>
+<li><b data-en="Chrome or Edge">Chrome ou Edge</b><span data-en="Click the small “install” icon at the right end of the address bar, then Install.">Cliquez la petite icône « installer » à droite de la barre d'adresse, puis Installer.</span></li>
+<li><b data-en="No icon?">Pas d'icône ?</b><span data-en="Menu (three dots) → Save and share → Install page as app. Or press Ctrl+D (⌘+D on Mac) to bookmark it.">Menu (trois points) → Enregistrer et partager → Installer la page en tant qu'application. Ou faites Ctrl+D (⌘+D sur Mac) pour l'ajouter aux favoris.</span></li>
+<li><b data-en="Safari on Mac">Safari sur Mac</b><span data-en="File → Add to Dock.">Fichier → Ajouter au Dock.</span></li>
+</ol></div>
+</section>
+
+<section class=card>
+<h2 data-en="Good to know">Bon à savoir</h2>
+<ul class=trust>
+<li><span>🔒</span><span data-en="Your password stays on the server. Nobody else can open your assistant.">Votre mot de passe reste sur le serveur. Personne d'autre ne peut ouvrir votre assistant.</span></li>
+<li><span>👀</span><span data-en="It only reads your email. It can't send, delete or pay anything.">Il lit vos courriels sans plus : il ne peut rien envoyer, supprimer ni payer.</span></li>
+<li><span>🎁</span><span data-en="The first 7 days are free.">Les 7 premiers jours sont gratuits.</span></li>
+</ul></section>
+<footer>__BRAND__</footer>
+</div>
+<script>
+const $=id=>document.getElementById(id);let en=false;
+const TXT=[...document.querySelectorAll('[data-en]')].map(e=>[e,e.innerHTML,e.getAttribute('data-en')]);
+function setLang(x){en=x;document.documentElement.lang=en?'en':'fr';TXT.forEach(([e,fr,E])=>e.innerHTML=en?E:fr);$('lang').textContent=en?'Français':'English';$('p').placeholder=en?'Password':'Mot de passe';$('p').setAttribute('aria-label',$('p').placeholder);document.title='__BRAND__ · '+(en?'Welcome':'Bienvenue');try{localStorage.lang=en?'en':'fr'}catch(e){}}
+$('lang').onclick=()=>setLang(!en);
+function tab(p){document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.p==p));document.querySelectorAll('.pane').forEach(d=>d.classList.toggle('on',d.id=='p-'+p))}
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>tab(b.dataset.p));
+const ua=navigator.userAgent;tab(/iPhone|iPad|iPod/.test(ua)?'ios':/Android/.test(ua)?'and':'pc');
+async function go(){const b=$('go');b.disabled=true;$('e').textContent='';
+ try{const r=await fetch('/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:$('p').value})});
+  if(r.ok){location.href='/';return}
+  $('e').textContent=r.status==429?(en?'Too many tries. Please wait 15 minutes.':'Trop d\'essais. Réessayez dans 15 minutes.'):(en?'Wrong password.':'Mot de passe incorrect.')}
+ catch(x){$('e').textContent=en?'Network problem, try again.':'Problème de réseau, réessayez.'}b.disabled=false}
+$('go').onclick=go;$('p').onkeydown=e=>{if(e.key=='Enter')go()};
+let L='__DEFLANG__';try{L=localStorage.lang||L}catch(e){}if(new URLSearchParams(location.search).get('lang'))L=new URLSearchParams(location.search).get('lang');
+if(L=='en')setLang(true);
+</script></body></html>

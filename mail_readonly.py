@@ -8,7 +8,7 @@ Accounts live in <DATA_DIR>/mail-accounts.json (chmod 600), written by the setti
 import imaplib, email, os, re, json, ssl, html as _html, datetime
 from email.header import decode_header, make_header
 from mcp.server.fastmcp import FastMCP
-from imap_ro import ReadOnlyIMAP, ReadOnlyViolation
+from imap_ro import ReadOnlyIMAP, ReadOnlyViolation, clean_credential
 
 DATA = os.environ.get("DATA_DIR", "/data")
 ACCOUNTS_FILE = os.environ.get("MAIL_ACCOUNTS_FILE", os.path.join(DATA, "mail-accounts.json"))
@@ -33,7 +33,7 @@ def connect(acct, folder="INBOX", tracker=None):
     host, _, port = acct["host"].partition(":")
     m = ReadOnlyIMAP(host, int(port or 993), ssl_context=ssl.create_default_context(), timeout=30); m._encoding = "utf-8"
     if tracker is not None: m.sent_commands = tracker
-    m.login(acct["user"], acct["password"])
+    m.login(clean_credential(acct["user"]), clean_credential(acct["password"]))
     if folder:
         typ, d = m.select(f'"{folder}"', readonly=True)    # imaplib sends EXAMINE when readonly=True
         if typ != "OK": raise RuntimeError(f"cannot open folder {folder}")

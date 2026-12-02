@@ -32,3 +32,40 @@ class ReadOnlyIMAP(imaplib.IMAP4_SSL):
     def _check_fetch(items):
         spec = " ".join(str(i) for i in items).strip()
         if not spec or not PEEK_OK.match(spec): raise ReadOnlyViolation(f"refused: FETCH item list not read-only safe: {spec!r}")
+
+
+def clean_credential(v):
+    """Keep printable ASCII only: drops spaces, line breaks, tabs, zero-width / non-breaking characters and control characters
+    that phones add when a password is copied and pasted (Google shows app passwords as 4 groups of 4 letters)."""
+    return re.sub(r"[^\x21-\x7e]", "", str(v or ""))
+
+def friendly_imap_error(exc, provider="", host=""):
+    """Plain French sentence for an IMAP / network error. Never returns the raw exception text (it could echo the server's words or a password)."""
+    import socket, ssl
+    raw = str(exc); low = raw.lower(); prov = (provider or "").lower(); h = (host or "").lower()
+    gmail = prov == "gmail" or "gmail" in h or "google" in h
+    yahoo = prov == "yahoo" or "yahoo" in h
+    outlook = prov == "outlook" or "office365" in h or "outlook" in h or "hotmail" in h
+    if isinstance(exc, ReadOnlyViolation) or isinstance(exc, (UnicodeError, ValueError)):
+        return "Le mot de passe contient un caractère que le courriel n'accepte pas. Effacez le champ, collez le code de nouveau, sans espaces, puis réessayez."
+    if "application-specific password" in low or "app password" in low or "application specific password" in low:
+        return "Il faut un mot de passe d'application, pas le mot de passe habituel. Activez d'abord la validation en 2 étapes, puis créez le code de 16 lettres (voir les 3 étapes ci-dessous)."
+    if "web login required" in low or "log in via your web browser" in low or "please log in" in low:
+        return "Le fournisseur demande d'abord une connexion normale dans son site web, avec ce navigateur. Faites-la, puis réessayez." if not gmail else "Google demande d'abord une connexion normale dans un navigateur. Connectez-vous à Gmail dans le navigateur, puis réessayez."
+    if "imap" in low and ("disabled" in low or "not enabled" in low or "not allowed" in low):
+        return "L'accès par application (IMAP) est fermé sur ce compte. Il faut l'activer dans les réglages du courriel, puis réessayer."
+    if "basicauth" in low or "basic authentication" in low:
+        return "Microsoft bloque ce type de connexion pour ce compte. Cette adresse ne peut pas être branchée pour l'instant."
+    if any(k in low for k in ("authenticationfailed", "invalid credentials", "login failed", "authentication failed", "invalid login", "[auth", "incorrect", "username and password")) or (isinstance(exc, __import__("imaplib").IMAP4.error) and "login" in low):
+        who = "Gmail" if gmail else "Yahoo" if yahoo else "Outlook" if outlook else "Le courriel"
+        extra = " Vérifiez aussi que la validation en 2 étapes est activée." if gmail else ""
+        return f"{who} refuse ce mot de passe d'application. Vérifiez l'adresse et collez de nouveau le code de 16 lettres (pas le mot de passe habituel).{extra}"
+    if isinstance(exc, socket.gaierror):
+        return "Le serveur est introuvable. Vérifiez l'adresse du serveur."
+    if isinstance(exc, (socket.timeout, TimeoutError)) or "timed out" in low:
+        return "Le serveur met trop de temps à répondre. Réessayez dans un moment."
+    if isinstance(exc, ssl.SSLError):
+        return "La connexion sécurisée avec ce serveur a échoué. Vérifiez l'adresse du serveur."
+    if isinstance(exc, (ConnectionError, OSError)):
+        return "Impossible de joindre le serveur de courriel. Vérifiez la connexion Internet, puis réessayez."
+    return "La connexion n'a pas fonctionné. Vérifiez l'adresse et le mot de passe d'application, puis réessayez."

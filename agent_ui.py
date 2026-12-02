@@ -2,8 +2,11 @@
 import os, re, json, time, uuid, subprocess, threading, secrets, shutil, hmac, hashlib, io, ssl, mimetypes
 from fastapi import FastAPI, Request, UploadFile, File, HTTPException
 from fastapi.responses import HTMLResponse, FileResponse, RedirectResponse, JSONResponse, Response
-from imap_ro import ReadOnlyIMAP
+from imap_ro import ReadOnlyIMAP, clean_credential, friendly_imap_error
+import datetime, math, email, email.header, email.utils
+from zoneinfo import ZoneInfo
 import uvicorn
+from html import escape as html_escape
 BASE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.environ.get("DATA_DIR", BASE)
 HOME = os.path.join(DATA, "home-complet"); ENVF = os.path.join(HOME, ".env")
@@ -12,26 +15,50 @@ for d in (UP, OUT): os.makedirs(d, exist_ok=True)
 TOKEN = os.environ.get("ACCESS_TOKEN", "").strip()
 PASSWORD = os.environ.get("ACCESS_PASSWORD", "").strip()
 if not TOKEN: raise SystemExit("ACCESS_TOKEN must be set")
+
+# ---- brand (all optional; defaults = AHat4Pat). Set BRAND_NAME / BRAND_COLOR / BRAND_LOGO / BRAND_CONTACT / BRAND_LANG per client project.
+def _clean_txt(v, n): return re.sub(r"[<>&\"'`\x00-\x1f]", "", str(v or "")).strip()[:n]
+def _hex(v, d): v = (v or "").strip(); return v if re.fullmatch(r"#[0-9a-fA-F]{6}", v) else d
+def _mix(h, to, f):
+    c = [int(h[i:i + 2], 16) for i in (1, 3, 5)]; t = [int(to[i:i + 2], 16) for i in (1, 3, 5)]
+    return "#" + "".join(f"{round(a + (b - a) * f):02x}" for a, b in zip(c, t))
+BRAND_NAME = _clean_txt(os.environ.get("BRAND_NAME"), 30) or "AHat4Pat"
+BRAND_COLOR = _hex(os.environ.get("BRAND_COLOR"), "#8a3d4f")
+BRAND_DARK = _hex(os.environ.get("BRAND_COLOR_DARK"), _mix(BRAND_COLOR, "#000000", .22))
+BRAND_TINT = _mix(BRAND_COLOR, "#ffffff", .88)
+BRAND_LOGO = _clean_txt(os.environ.get("BRAND_LOGO"), 3) or ("A4P" if BRAND_NAME == "AHat4Pat" else BRAND_NAME[:2].upper())
+BRAND_CONTACT = os.environ.get("BRAND_CONTACT", "").strip() if re.fullmatch(r"[^@\s<>&\"']+@[^@\s<>&\"']+\.[^@\s<>&\"']+", os.environ.get("BRAND_CONTACT", "").strip()) else ""
+BRAND_LANG = "en" if os.environ.get("BRAND_LANG", "fr").strip().lower() == "en" else "fr"
+# ---- trial (display only, nothing is blocked): TRIAL_DAYS=7 turns the trial card on; the clock starts at first access / first dashboard view
+try: TRIAL_DAYS = max(0, min(60, int(os.environ.get("TRIAL_DAYS", "0") or 0)))
+except ValueError: TRIAL_DAYS = 0
+try: TZ = ZoneInfo(os.environ.get("TZ_NAME", "America/Toronto"))
+except Exception: TZ = datetime.timezone.utc
+# ---- first access: FIRST_ACCESS=1 -> the private link (?t=TOKEN) only lets the client choose their own password, once; afterwards the link is dead.
+FIRST_ACCESS = os.environ.get("FIRST_ACCESS", "").strip().lower() in ("1", "true", "yes")
 COOKIE_VAL = hmac.new(TOKEN.encode(), b"agent-session-v1", hashlib.sha256).hexdigest()
 HERMES = shutil.which("hermes") or os.path.join(BASE, "v/bin/hermes")
 ENV = dict(os.environ, HERMES_HOME=HOME)
 for k in ("OPENROUTER_API_KEY", "ACCESS_TOKEN", "ACCESS_PASSWORD"): ENV.pop(k, None)   # the agent process never needs these
 KNOWN = ["OPENROUTER_API_KEY", "OPENROUTER_MODEL"]
 HIDDEN_KEYS = ("ACCESS_TOKEN", "ACCESS_PASSWORD", "IMAP_HOST", "IMAP_USER", "IMAP_APP_PASSWORD")   # IMAP_* are legacy names, mail now lives in mail-accounts.json
-UISET = os.path.join(DATA, "ui-settings.json"); MAILF = os.path.join(DATA, "mail-accounts.json")
+UISET = os.path.join(DATA, "ui-settings.json"); AUTHF = os.path.join(DATA, "auth.json"); ACTF = os.path.join(DATA, "activity.jsonl"); MAILF = os.path.join(DATA, "mail-accounts.json")
 DEFAULT_NAME = "Mon agent"
 PROVIDERS = {"gmail": ("Gmail", "imap.gmail.com"), "yahoo": ("Yahoo", "imap.mail.yahoo.com"), "outlook": ("Outlook", "outlook.office365.com"), "other": ("Autre", "")}
 INLINE_TYPES = ("application/pdf", "image/", "text/plain")
 for _ext, _mt in ((".xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"), (".docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
                   (".pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation"), (".csv", "text/csv"), (".heic", "image/heic"), (".json", "application/json")):
     mimetypes.add_type(_mt, _ext)
-app = FastAPI(); jobs = {}; sess = {}; fails = {}
-LOGIN = """<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name=robots content=noindex><title>Accès</title>
-<body style="font:16px system-ui;background:#f3f4f6;display:grid;place-items:center;min-height:100vh;margin:0"><div style="background:#fff;padding:24px;border-radius:12px;width:320px">
-<h3 style="margin-top:0">Accès à l'agent</h3><input id=p type=password placeholder="Mot de passe" style="width:100%;padding:14px;font:inherit;font-size:17px;box-sizing:border-box;border:1px solid #bbb;border-radius:10px" autofocus autocomplete=current-password>
-<button onclick=go() style="margin-top:10px;width:100%;padding:14px;border:0;background:#2563eb;color:#fff;border-radius:10px;font:inherit;font-size:17px">Entrer</button><div id=e style="color:#b91c1c;margin-top:8px"></div></div>
-<script>p.onkeydown=e=>{if(e.key=='Enter')go()};async function go(){const r=await fetch('/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:p.value})});
-if(r.ok)location.href='/';else e.textContent=r.status==429?'Trop d\\'essais. Réessayez dans 15 minutes.':'Mot de passe incorrect.'}</script>"""
+app = FastAPI(); jobs = {}; sess = {}; fails = {}; _mcache = {}
+def render(fname, **extra):
+    help_fr = f"Écrivez à {html_escape(BRAND_CONTACT)} : nous remettons votre accès à zéro." if BRAND_CONTACT else "Répondez au courriel que nous vous avons envoyé : nous remettons votre accès à zéro."
+    help_en = f"Write to {html_escape(BRAND_CONTACT)}: we reset your access." if BRAND_CONTACT else "Reply to the email we sent you: we reset your access."
+    rep = {"__BRAND__": html_escape(BRAND_NAME), "__LOGO__": html_escape(BRAND_LOGO), "__COLOR__": BRAND_COLOR, "__COLOR_DARK__": BRAND_DARK, "__COLOR_TINT__": BRAND_TINT,
+           "__DEFLANG__": BRAND_LANG, "__HELP_FR__": help_fr, "__HELP_EN__": help_en}
+    rep.update(extra); h = open(os.path.join(BASE, fname), encoding="utf-8").read()
+    for k, v in rep.items(): h = h.replace(k, v)
+    return h
+def landing(status=200): return HTMLResponse(render("landing.html"), status_code=status, headers={"Cache-Control": "no-store"})
 
 def client_ip(request: Request): return (request.headers.get("x-forwarded-for", "") or (request.client.host if request.client else "?")).split(",")[0].strip()
 def secure(request: Request): return request.headers.get("x-forwarded-proto", request.url.scheme) == "https"
@@ -46,6 +73,13 @@ def auth(request: Request):
 def set_cookie(resp, request):
     resp.set_cookie("agtok", COOKIE_VAL, httponly=True, secure=secure(request), samesite="lax", max_age=60 * 60 * 24 * 14)
 
+def pw_hash(pw, salt): return hashlib.pbkdf2_hmac("sha256", pw.encode("utf-8"), salt, 200_000).hex()
+def has_stored_pw(): return bool(load_json(AUTHF, {}).get("hash"))
+def stored_pw_ok(pw):
+    a = load_json(AUTHF, {})
+    if not a.get("hash") or not a.get("salt"): return False
+    return hmac.compare_digest(pw_hash(pw, bytes.fromhex(a["salt"])), a["hash"])
+
 def read_env():
     d = {}
     if os.path.exists(ENVF):
@@ -55,7 +89,6 @@ def read_env():
 def write_env(d):
     os.makedirs(HOME, exist_ok=True); open(ENVF, "w").write("\n".join(f"{k}={v}" for k, v in d.items()) + "\n"); os.chmod(ENVF, 0o600)
 
-from html import escape as html_escape
 try:
     import pillow_heif; pillow_heif.register_heif_opener()
 except Exception: pass
@@ -86,6 +119,10 @@ def run_job(jid, sid_key, msg):
         reply = re.sub(r"^session_id:.*$|^\s*⚠.*tirith.*$", "", p.stdout, flags=re.M).strip() or "(no reply: " + p.stderr[-300:] + ")"
     except Exception as e: reply = "Error: " + repr(e)
     new = [f for f in os.listdir(OUT) if f not in before or os.path.getmtime(os.path.join(OUT, f)) > before[f]]
+    ok = not reply.startswith("Error:") and not reply.startswith("(no reply")
+    try:
+        with open(ACTF, "a") as f: f.write(json.dumps({"ts": time.time(), "msg": " ".join(msg.split())[:160], "files": new[:8], "ok": ok}, ensure_ascii=False) + "\n")
+    except Exception: pass
     j.update(done=True, reply=reply, files=new)
 
 @app.get("/health")
@@ -96,7 +133,7 @@ async def login(request: Request):
     ip = client_ip(request)
     if blocked(ip): return JSONResponse({"error": "too many attempts"}, status_code=429)
     d = await request.json(); pw = str(d.get("password", ""))
-    if PASSWORD and hmac.compare_digest(pw, PASSWORD):
+    if (PASSWORD and hmac.compare_digest(pw, PASSWORD)) or (pw and stored_pw_ok(pw)):
         r = JSONResponse({"ok": True}); set_cookie(r, request); return r
     fails.setdefault(ip, []).append(time.time()); time.sleep(1)
     return JSONResponse({"error": "bad password"}, status_code=401)
@@ -107,10 +144,31 @@ def home(request: Request):
     if t is not None:
         if blocked(ip): return HTMLResponse("Too many attempts", status_code=429)
         if hmac.compare_digest(t, TOKEN):
-            r = RedirectResponse("/", status_code=303); set_cookie(r, request); return r
-        fails.setdefault(ip, []).append(time.time())
-    if not is_authed(request): return HTMLResponse(LOGIN, status_code=401)
-    return HTMLResponse(open(os.path.join(BASE, "ui.html")).read().replace("__NAME__", html_escape(agent_name())), headers={"Cache-Control": "no-store"})
+            if not FIRST_ACCESS:
+                r = RedirectResponse("/", status_code=303); set_cookie(r, request); return r
+            if not has_stored_pw():    # first visit: the link only lets the client choose their own password (no cookie yet)
+                return HTMLResponse(render("setup.html"), headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"})
+            # link already used: falls through to the public page
+        else: fails.setdefault(ip, []).append(time.time())
+    if not is_authed(request): return landing(401)
+    return HTMLResponse(render("ui.html", __NAME__=html_escape(agent_name())), headers={"Cache-Control": "no-store"})
+
+@app.get("/bienvenue", response_class=HTMLResponse)
+def welcome(): return landing(200)     # public: brand text and instructions only, no secret
+
+@app.post("/api/first-access")
+async def first_access(request: Request):
+    ip = client_ip(request)
+    if blocked(ip): return JSONResponse({"error": "too many attempts"}, status_code=429)
+    d = await request.json()
+    if not FIRST_ACCESS or not hmac.compare_digest(str(d.get("token", "")), TOKEN):
+        fails.setdefault(ip, []).append(time.time()); time.sleep(1); return JSONResponse({"error": "invalid link"}, status_code=401)
+    if has_stored_pw(): return JSONResponse({"error": "already used"}, status_code=409)
+    pw = str(d.get("password", ""))
+    if len(pw) < 8 or len(pw) > 200: return JSONResponse({"error": "password must be 8 to 200 characters"}, status_code=400)
+    salt = os.urandom(16); save_json_secret(AUTHF, {"salt": salt.hex(), "hash": pw_hash(pw, salt), "created": time.time()})
+    trial_info()
+    r = JSONResponse({"ok": True}); set_cookie(r, request); return r
 
 @app.post("/api/send")
 async def send(request: Request):
@@ -183,46 +241,108 @@ def mail_get(request: Request):
 @app.post("/api/mail")
 async def mail_add(request: Request):
     auth(request); d = await request.json(); prov = str(d.get("provider", "other")).lower()
-    if prov not in PROVIDERS: raise HTTPException(400, "unknown provider")
-    user = str(d.get("user", "")).strip(); pw = re.sub(r"\s+", "", str(d.get("password", "")))     # Google shows app passwords with spaces
+    if prov not in PROVIDERS: raise HTTPException(400, "Ce fournisseur n'est pas reconnu.")
+    user = clean_credential(d.get("user", "")); pw = clean_credential(d.get("password", ""))     # phones paste spaces, line breaks and invisible characters
     host = (PROVIDERS[prov][1] or str(d.get("host", "")).strip().lower())
-    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", user): raise HTTPException(400, "adresse courriel invalide")
-    if not re.fullmatch(r"[a-z0-9.-]+(:\d{2,5})?", host): raise HTTPException(400, "serveur IMAP invalide")
+    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", user): raise HTTPException(400, "Cette adresse courriel ne semble pas valide. Vérifiez-la, par exemple nom@gmail.com.")
+    if not re.fullmatch(r"[a-z0-9.-]+(:\d{2,5})?", host): raise HTTPException(400, "L'adresse du serveur ne semble pas valide. Elle ressemble à imap.exemple.com.")
     accs = mail_accounts(); old = next((a for a in accs if a["user"].lower() == user.lower()), None)
-    if not pw and old: pw = old["password"]
-    if not pw: raise HTTPException(400, "mot de passe d'application manquant")
+    if not pw and old: pw = clean_credential(old.get("password", ""))
+    if not pw: raise HTTPException(400, "Collez d'abord le mot de passe d'application (le code de 16 lettres), puis touchez Enregistrer. Les 3 étapes sont plus bas.")
     label = re.sub(r"[^\w .@-]", "", str(d.get("label", "")).strip())[:30] or PROVIDERS[prov][0]
     if old: aid = old["id"]; accs = [a for a in accs if a is not old]
     else:
         aid = re.sub(r"[^a-z0-9]+", "-", label.lower()).strip("-") or prov; ids = {a["id"] for a in accs}; base = aid; i = 2
         while aid in ids: aid = f"{base}-{i}"; i += 1
     accs.append({"id": aid, "label": label, "provider": prov, "user": user, "host": host, "password": pw})
-    save_json_secret(MAILF, {"accounts": accs}); return {"ok": True, "id": aid}
+    save_json_secret(MAILF, {"accounts": accs}); _mcache.clear(); return {"ok": True, "id": aid}
 
 @app.post("/api/mail/delete")
 async def mail_del(request: Request):
     auth(request); d = await request.json(); accs = [a for a in mail_accounts() if a["id"] != d.get("id")]
-    save_json_secret(MAILF, {"accounts": accs}); return {"ok": True}
+    save_json_secret(MAILF, {"accounts": accs}); _mcache.clear(); return {"ok": True}
+
+def imap_connect(a, timeout=20):
+    host, _, port = a["host"].partition(":"); pw = clean_credential(a.get("password", ""))
+    if not pw: raise ValueError("empty password")
+    m = ReadOnlyIMAP(host, int(port or 993), ssl_context=ssl.create_default_context(), timeout=timeout)
+    m.login(clean_credential(a["user"]), pw); return m
 
 @app.post("/api/mail/test")
 async def mail_test(request: Request):
-    """Connection test on the user's click: login + open INBOX read-only, reads no message."""
+    """Connection test on the user's click: login + open INBOX read-only, reads no message. Errors come back as plain French sentences."""
     auth(request); d = await request.json(); a = next((a for a in mail_accounts() if a["id"] == d.get("id")), None)
-    if not a: raise HTTPException(404, "account not found")
+    if not a: raise HTTPException(404, "Ce compte n'existe plus.")
+    if not clean_credential(a.get("password", "")): return {"ok": False, "error": "Aucun mot de passe d'application n'est enregistré pour ce compte. Collez le code de 16 lettres, puis touchez Enregistrer."}
     try:
-        host, _, port = a["host"].partition(":")
-        m = ReadOnlyIMAP(host, int(port or 993), ssl_context=ssl.create_default_context(), timeout=20); m.login(a["user"], a["password"])
-        typ, dat = m.select('"INBOX"', readonly=True); n = int(dat[0]) if typ == "OK" and dat and dat[0] else 0; m.logout()
+        m = imap_connect(a); typ, dat = m.select('"INBOX"', readonly=True); n = int(dat[0]) if typ == "OK" and dat and dat[0] else 0; m.logout()
         return {"ok": True, "messages": n}
     except Exception as e:
-        msg = re.sub(re.escape(a["password"]), "***", str(e)); return {"ok": False, "error": f"{type(e).__name__}: {msg}"[:300]}
+        return {"ok": False, "error": friendly_imap_error(e, a.get("provider", ""), a.get("host", ""))}
+
+def decode_h(v):
+    try: return str(email.header.make_header(email.header.decode_header(v or "")))
+    except Exception: return str(v or "")
+def recent_for(a):
+    key = a["id"]; c = _mcache.get(key)
+    if c and time.time() - c[0] < 60: return c[1]
+    if not clean_credential(a.get("password", "")):
+        return {"ok": False, "label": a.get("label", a["id"]), "error": "Aucun mot de passe d'application n'est enregistré. Collez le code de 16 lettres dans le menu ☰ > Courriel."}
+    try:
+        m = imap_connect(a, 15); typ, dat = m.select('"INBOX"', readonly=True); n = int(dat[0]) if typ == "OK" and dat and dat[0] else 0
+        def uids(crit):
+            t, u = m.uid("SEARCH", None, crit); return [x for x in (u[0].split() if t == "OK" and u and u[0] else [])]
+        un = set(uids("UNSEEN")); allu = uids("ALL"); unseen = len(un); items = []
+        for uid in allu[-5:][::-1]:
+            t3, rows = m.uid("FETCH", uid.decode(), "(BODY.PEEK[HEADER.FIELDS (FROM SUBJECT DATE)])")
+            r = next((x for x in rows or [] if isinstance(x, tuple)), None)
+            if not r: continue
+            msg = email.message_from_bytes(r[1]); nm, ad = email.utils.parseaddr(decode_h(msg.get("From", "")))
+            try: dt = email.utils.parsedate_to_datetime(msg.get("Date")).astimezone(TZ); when = dt.strftime("%Y-%m-%d %H:%M")
+            except Exception: when = ""
+            items.append({"from": (nm or ad or "?")[:60], "subject": (" ".join(decode_h(msg.get("Subject", "")).split()) or "(sans objet)")[:120], "when": when, "unseen": uid in un})
+        m.logout(); out = {"ok": True, "label": a.get("label", a["id"]), "total": n, "unseen": unseen, "items": items}
+    except Exception as e:
+        out = {"ok": False, "label": a.get("label", a["id"]), "error": friendly_imap_error(e, a.get("provider", ""), a.get("host", ""))}
+    _mcache[key] = (time.time(), out); return out
+
+@app.get("/api/mail/recent")
+def mail_recent(request: Request):
+    auth(request); accs = mail_accounts()[:3]
+    return {"configured": bool(accs), "accounts": [recent_for(a) for a in accs]}
+
+def save_ui(u): json.dump(u, open(UISET, "w"))
+def trial_info():
+    if TRIAL_DAYS <= 0: return {"enabled": False}
+    u = load_json(UISET, {})
+    if not u.get("trial_start"): u["trial_start"] = time.time(); save_ui(u)
+    left = math.ceil((u["trial_start"] + TRIAL_DAYS * 86400 - time.time()) / 86400)
+    return {"enabled": True, "days": TRIAL_DAYS, "left": max(0, left), "used": min(TRIAL_DAYS, max(0, TRIAL_DAYS - left)), "ended": left <= 0, "requested": bool(u.get("continue_ts")), "contact": BRAND_CONTACT}
+
+@app.post("/api/trial/continue")
+def trial_continue(request: Request):
+    auth(request); u = load_json(UISET, {}); u["continue_ts"] = u.get("continue_ts") or time.time(); save_ui(u)
+    print("[CONTINUE-REQUEST] the client asked to continue after the trial", flush=True); return {"ok": True}
+
+@app.get("/api/dashboard")
+def dashboard(request: Request):
+    auth(request); today = datetime.datetime.now(TZ).date(); items = []
+    try: lines = open(ACTF).read().splitlines()[-300:]
+    except Exception: lines = []
+    for l in lines:
+        try: e = json.loads(l)
+        except Exception: continue
+        dt = datetime.datetime.fromtimestamp(e["ts"], TZ)
+        if dt.date() == today: items.append({"time": dt.strftime("%H:%M"), "msg": e["msg"], "files": e.get("files", []), "ok": e.get("ok", True)})
+    return {"brand": BRAND_NAME, "trial": trial_info(), "today": {"count": len(items), "files": sum(len(i["files"]) for i in items), "items": items[::-1][:12]},
+            "mail": {"configured": bool(mail_accounts())}, "contact": BRAND_CONTACT}
 
 def icon_png(size):
     from PIL import Image, ImageDraw, ImageFont
-    im = Image.new("RGB", (size, size), "#1d4ed8"); d = ImageDraw.Draw(im); r = int(size * .2)
+    im = Image.new("RGB", (size, size), BRAND_DARK); d = ImageDraw.Draw(im); r = int(size * .2)
     d.rounded_rectangle([r, int(size*.22), size - r, int(size*.66)], radius=int(size*.1), fill="white")
     d.polygon([(int(size*.32), int(size*.64)), (int(size*.32), int(size*.8)), (int(size*.5), int(size*.64))], fill="white")
-    for i in range(3): cx = int(size * (.38 + .12 * i)); cy = int(size * .44); rr = int(size * .035); d.ellipse([cx-rr, cy-rr, cx+rr, cy+rr], fill="#1d4ed8")
+    for i in range(3): cx = int(size * (.38 + .12 * i)); cy = int(size * .44); rr = int(size * .035); d.ellipse([cx-rr, cy-rr, cx+rr, cy+rr], fill=BRAND_DARK)
     b = io.BytesIO(); im.save(b, "PNG"); return b.getvalue()
 @app.get("/apple-touch-icon.png")
 def touch_icon(): return Response(icon_png(180), media_type="image/png", headers={"Cache-Control": "public, max-age=86400"})
@@ -233,7 +353,7 @@ def icon_any(size: int):
 @app.get("/manifest.webmanifest")
 def manifest(request: Request):
     auth(request); n = agent_name()
-    return JSONResponse({"name": n, "short_name": n, "start_url": "/", "display": "standalone", "background_color": "#f3f4f6", "theme_color": "#111827", "lang": "fr",
+    return JSONResponse({"name": n, "short_name": n, "start_url": "/", "display": "standalone", "background_color": "#faf7f2", "theme_color": BRAND_DARK, "lang": "fr",
         "icons": [{"src": "/icon-192.png", "sizes": "192x192", "type": "image/png"}, {"src": "/icon-512.png", "sizes": "512x512", "type": "image/png"}]}, media_type="application/manifest+json")
 
 @app.get("/api/status")
