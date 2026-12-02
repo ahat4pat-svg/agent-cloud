@@ -1,36 +1,104 @@
-<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Agent complet</title>
-<style>*{box-sizing:border-box}body{font:15px system-ui;margin:0;background:#f3f4f6;color:#111}#app{display:grid;grid-template-columns:1fr 320px;height:100vh}
-#chat{display:flex;flex-direction:column;min-width:0}header{background:#111827;color:#fff;padding:10px 14px;display:flex;justify-content:space-between;align-items:center}header small{opacity:.7}
-#m{flex:1;overflow:auto;padding:12px}.b{max-width:85%;padding:9px 12px;margin:6px 0;border-radius:12px;white-space:pre-wrap;word-wrap:break-word}.u{background:#2563eb;color:#fff;margin-left:auto}.a{background:#fff}
-.b a{color:#2563eb;font-weight:600}.bar{display:flex;gap:6px;padding:10px;background:#fff;border-top:1px solid #ddd}textarea{flex:1;padding:10px;font:inherit;border:1px solid #bbb;border-radius:8px;resize:none;height:54px}
-button{padding:8px 14px;border:0;background:#2563eb;color:#fff;border-radius:8px;font:inherit;cursor:pointer}button.g{background:#6b7280}
-#side{background:#fff;border-left:1px solid #ddd;overflow:auto;padding:12px}h3{margin:14px 0 6px;font-size:14px}ul{padding-left:18px;margin:4px 0}li{margin:3px 0}
-input{width:100%;padding:7px;border:1px solid #bbb;border-radius:6px;margin:2px 0;font:inherit}.k{font-size:13px;margin-top:6px}.ok{color:#047857}.no{color:#b91c1c}.f a{display:block;font-size:13px;padding:2px 0}
-@media(max-width:800px){#app{grid-template-columns:1fr}#side{display:none}}</style>
-<div id=app><div id=chat><header><b>Agent complet</b><small id=st>…</small></header><div id=m></div>
-<div class=bar><button class=g onclick="up.click()" title="Téléverser un fichier (xlsx, csv, pdf…)">📎</button><input type=file id=up hidden multiple>
-<textarea id=t placeholder="Dis-moi quoi faire… (Entrée = envoyer)"></textarea><button id=go>Envoyer</button></div></div>
-<div id=side><h3>Ce que cet agent peut faire</h3><ul>
-<li>Exécuter tes instructions en plusieurs étapes, en autonomie.</li><li>Créer des fichiers Excel (.xlsx avec formules), CSV, PDF, texte.</li><li>Lire, résumer et analyser les fichiers que tu téléverses (📎).</li>
-<li>Écrire et lancer du code (Python) pour calculer, nettoyer, convertir.</li><li>Lire tes courriels en LECTURE SEULE (après que tu aies collé l'accès ci-dessous).</li>
-<li>Se souvenir de tes préférences d'une conversation à l'autre.</li><li>Utiliser une clé API que tu colles ci-dessous (jamais dans le chat).</li><li>Ne peut PAS envoyer de courriel, payer, ni supprimer en dehors de ses dossiers.</li>
-<li>Livrables dans « Fichiers produits » ci-dessous, à télécharger.</li><li>Cerveau: voir l'état en haut (provisoire gratuit ou OpenRouter).</li></ul>
-<h3>Fichiers produits</h3><div class=f id=fo></div><h3>Clés / accès (restent sur le serveur)</h3><div id=ks></div>
-<div class=k>Ajouter/remplacer :<input id=kn placeholder="NOM (ex. OPENROUTER_API_KEY)"><input id=kv type=password placeholder="valeur secrète"><button onclick=sk()>Enregistrer</button></div>
-<div class=k style="color:#555">Courriel lecture seule : IMAP_HOST (ex. imap.gmail.com), IMAP_USER, IMAP_APP_PASSWORD (mot de passe d'application).</div></div></div>
+<!doctype html><html lang=fr><head><meta charset=utf-8>
+<meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name=robots content=noindex><meta name=theme-color content="#111827"><meta name=format-detection content="telephone=no">
+<meta name=apple-mobile-web-app-capable content=yes><meta name=mobile-web-app-capable content=yes>
+<meta name=apple-mobile-web-app-status-bar-style content=black-translucent><meta name=apple-mobile-web-app-title content="__NAME__">
+<link rel=apple-touch-icon href=/apple-touch-icon.png><link rel=icon href=/icon-192.png type=image/png><link rel=manifest href=/manifest.webmanifest crossorigin=use-credentials>
+<title>__NAME__</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}body{font:16px/1.4 -apple-system,system-ui,sans-serif;background:#f3f4f6;color:#111;overscroll-behavior:none}
+#app{display:grid;grid-template-columns:1fr 360px;height:100vh;height:100dvh}
+#chat{display:flex;flex-direction:column;min-width:0;min-height:0}
+header{background:#111827;color:#fff;padding:calc(10px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) 10px calc(14px + env(safe-area-inset-left));display:flex;gap:10px;align-items:center}
+header b{font-size:18px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}header small{opacity:.7;font-size:12px}
+#menu{display:none;background:#374151;min-width:48px;min-height:44px;font-size:20px;padding:6px 12px}
+#m{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:12px calc(12px + env(safe-area-inset-right)) 12px calc(12px + env(safe-area-inset-left))}
+.b{max-width:92%;padding:11px 14px;margin:8px 0;border-radius:16px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:16px}.u{background:#2563eb;color:#fff;margin-left:auto}.a{background:#fff;box-shadow:0 1px 2px #0001}
+.b a{color:#1d4ed8;font-weight:600}.b a.dl,.f a{display:block;min-height:44px;line-height:44px;padding:0 12px;margin:6px 0;background:#eef2ff;border-radius:10px;text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar{display:flex;gap:8px;align-items:flex-end;padding:10px calc(10px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left));background:#fff;border-top:1px solid #ddd}
+textarea{flex:1;min-width:0;padding:12px 14px;font:inherit;font-size:17px;border:1px solid #bbb;border-radius:14px;resize:none;min-height:56px;max-height:160px;background:#fff;color:#111}
+button{padding:10px 16px;min-height:48px;border:0;background:#2563eb;color:#fff;border-radius:12px;font:inherit;font-size:16px;font-weight:600;cursor:pointer;touch-action:manipulation}
+button:active{opacity:.75}button.g{background:#6b7280}button.r{background:#b91c1c}button.s{min-height:40px;padding:6px 12px;font-size:14px}#clip{min-width:56px;font-size:22px;padding:0}#go{min-width:96px}
+#side{background:#fff;border-left:1px solid #ddd;overflow:auto;-webkit-overflow-scrolling:touch;padding:12px 14px calc(24px + env(safe-area-inset-bottom))}
+#side h3{margin:14px 0 6px;font-size:16px}#sideh{display:none}
+details{border-top:1px solid #e5e7eb;padding:6px 0}summary{font-weight:700;min-height:44px;display:flex;align-items:center;cursor:pointer;font-size:16px}
+ul{padding-left:20px;margin:4px 0}li{margin:5px 0}
+input,select{width:100%;padding:12px;font:inherit;font-size:17px;border:1px solid #bbb;border-radius:10px;margin:4px 0;background:#fff;color:#111}
+.k{font-size:15px;margin-top:8px}.ok{color:#047857}.no{color:#b91c1c}.mut{color:#555;font-size:14px}.acct{display:flex;gap:6px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid #eee;flex-wrap:wrap}
+.help{background:#f9fafb;border-radius:10px;padding:8px 12px;margin:6px 0;font-size:14px}.help ol{margin:4px 0;padding-left:18px}
+@media(max-width:800px){#app{grid-template-columns:1fr}#menu{display:block}
+ #side{position:fixed;inset:0;z-index:10;display:none;border:0;padding-top:0}#side.open{display:block}
+ #sideh{display:flex;position:sticky;top:0;background:#fff;justify-content:space-between;align-items:center;padding:calc(8px + env(safe-area-inset-top)) 0 8px;z-index:2;border-bottom:1px solid #e5e7eb}
+ .b{max-width:96%}}
+</style></head><body>
+<div id=app><div id=chat><header><b id=nm>__NAME__</b><small id=st>…</small><button id=menu class=g aria-label="Menu">☰</button></header><div id=m></div>
+<div class=bar><button class=g id=clip aria-label="Joindre une photo ou un fichier">📎</button><input type=file id=up hidden multiple>
+<textarea id=t rows=1 placeholder="Dis-moi quoi faire…" enterkeyhint=send autocapitalize=sentences></textarea><button id=go>Envoyer</button></div></div>
+<div id=side><div id=sideh><h3 style="margin:0">Menu</h3><button id=closeside class=g>Fermer ✕</button></div>
+<details open><summary>📄 Fichiers produits</summary><div class=f id=fo></div></details>
+<details><summary>📥 Mes fichiers envoyés</summary><div class=f id=fu></div></details>
+<details><summary>✉️ Courriel (lecture seule)</summary>
+ <div id=accts class=mut>…</div>
+ <div class=k><b>Ajouter un compte</b></div>
+ <select id=mp><option value=gmail>Gmail</option><option value=yahoo>Yahoo</option><option value=outlook>Outlook / Hotmail</option><option value=other>Autre (IMAP)</option></select>
+ <input id=mh placeholder="Serveur IMAP (ex. imap.exemple.com)" style="display:none" autocapitalize=none autocorrect=off>
+ <input id=mu type=email placeholder="Adresse courriel" autocapitalize=none autocorrect=off autocomplete=off inputmode=email>
+ <input id=mw type=password placeholder="Mot de passe d'application" autocomplete=new-password>
+ <input id=ml placeholder="Nom du compte (facultatif)" maxlength=30>
+ <button onclick=addMail() style="width:100%;margin-top:6px">Enregistrer et tester</button><div id=mr class=k></div>
+ <div class=help><b>Gmail — mot de passe d'application (3 étapes)</b><ol><li>Active la validation en 2 étapes : myaccount.google.com/security.</li><li>Ouvre myaccount.google.com/apppasswords, nomme-le « Agent », touche Créer.</li><li>Copie le code de 16 lettres et colle-le ci-dessus (les espaces sont ignorés).</li></ol><span class=mut>Option absente ? Compte de travail/école ou Protection avancée : Google la bloque.</span></div>
+ <div class=help><b>Yahoo — mot de passe d'application (3 étapes)</b><ol><li>Connecte-toi à Yahoo, page « Sécurité du compte » (login.yahoo.com/account/security).</li><li>Sous « Connexions externes », touche « Créer un mot de passe d'application », nomme-le « Agent », puis Générer.</li><li>Copie le mot de passe affiché et colle-le ci-dessus. Si l'option manque : utilise ton navigateur habituel (pas en privé) quelques jours.</li></ol></div>
+ <div class=help><b>Outlook / Hotmail</b> : exige aussi un mot de passe d'application (compte Microsoft, sécurité, validation en 2 étapes). Microsoft bloque parfois l'accès IMAP des comptes ; le test te le dira.</div>
+ <div class=mut>L'agent ne peut que LIRE : il ne peut ni envoyer, ni supprimer, ni déplacer, ni marquer comme lu. Le mot de passe reste sur le serveur et n'est jamais affiché.</div>
+</details>
+<details><summary>🏷️ Nom de l'agent</summary><input id=ni maxlength=30 placeholder="Mon agent"><button onclick=saveName() style="width:100%;margin-top:6px">Enregistrer le nom</button><div class=mut id=nr></div></details>
+<details><summary>🔑 Clés d'accès (restent sur le serveur)</summary><div id=ks></div>
+ <div class=k>Ajouter / remplacer :</div><input id=kn placeholder="NOM (ex. OPENROUTER_API_KEY)" autocapitalize=characters autocorrect=off><input id=kv type=password placeholder="valeur secrète" autocomplete=new-password><button onclick=sk() style="width:100%">Enregistrer</button></details>
+<details><summary>ℹ️ Ce que cet agent peut faire</summary><ul>
+<li>Exécuter tes instructions en plusieurs étapes, en autonomie.</li><li>Créer des fichiers Excel (.xlsx avec formules), CSV, PDF, texte.</li><li>Lire, résumer et analyser les fichiers et photos que tu envoies (📎).</li>
+<li>Lire des pages web, YouTube (sous-titres), GitHub et chercher sur le web (lecture seule).</li><li>Lire tes courriels en LECTURE SEULE (après avoir ajouté un compte dans « Courriel »).</li>
+<li>Écrire et lancer du code (Python) pour calculer, nettoyer, convertir.</li><li>Se souvenir de tes préférences d'une conversation à l'autre.</li>
+<li>Ne peut PAS envoyer de courriel, payer, ni voir l'ordinateur de Patrick.</li></ul></details>
+</div></div>
 <script>
-const sid=localStorage.sid||(localStorage.sid=Math.random().toString(36).slice(2)),$=id=>document.getElementById(id);
-function add(h,c){const d=document.createElement('div');d.className='b '+c;d.innerHTML=h;$('m').appendChild(d);$('m').scrollTop=1e9;return d}
-const esc=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
-add("Bonjour. Dis-moi quoi faire (ex.: « fais-moi un rapport Excel de 10 lignes »). Tu peux téléverser un fichier avec 📎.",'a');
-async function send(){const msg=$('t').value.trim();if(!msg)return;$('t').value='';add(esc(msg),'u');const w=add('… en cours (peut prendre 10 s à quelques minutes)','a');
- const r=await(await fetch('/api/send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sid,message:msg})})).json();
- for(;;){await new Promise(r=>setTimeout(r,2500));const j=await(await fetch('/api/job/'+r.job)).json();if(j.done){let h=esc(j.reply);(j.files||[]).forEach(f=>h+='\n📄 <a href="/files/outputs/'+encodeURIComponent(f)+'">'+esc(f)+'</a>');w.innerHTML=h;files();break}}}
-$('go').onclick=send;$('t').onkeydown=e=>{if(e.key=='Enter'&&!e.shiftKey){e.preventDefault();send()}};
-$('up').onchange=async()=>{for(const f of $('up').files){const fd=new FormData();fd.append('file',f);const r=await(await fetch('/api/upload',{method:'POST',body:fd})).json();add('📎 Fichier reçu: '+esc(r.saved)+'  (dis-moi quoi en faire)','a')}};
-async function files(){const j=await(await fetch('/api/files')).json();$('fo').innerHTML=j.outputs.map(f=>'<a href="/files/outputs/'+encodeURIComponent(f)+'">'+esc(f)+'</a>').join('')||'(aucun pour l\'instant)'}
-async function keys(){const j=await(await fetch('/api/settings')).json();$('ks').innerHTML=j.keys.map(k=>'<div class=k>'+k.name+' : <span class='+(k.set?'ok':'no')+'>'+(k.set?'enregistrée '+k.hint:'manquante')+'</span></div>').join('')}
-async function sk(){await fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:$('kn').value,value:$('kv').value})});$('kv').value='';keys();stat()}
-async function stat(){const j=await(await fetch('/api/status')).json();$('st').textContent='cerveau: '+j.llm}
-files();keys();stat();
-</script>
+const $=id=>document.getElementById(id),sid=localStorage.sid||(localStorage.sid=Math.random().toString(36).slice(2));
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const coarse=matchMedia('(pointer:coarse)').matches;
+async function api(u,o){const r=await fetch(u,o);if(r.status==401){location.reload();throw 0}return r}
+const J=(u,b)=>api(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(r=>r.json());
+let hist=[];try{hist=JSON.parse(localStorage.hist||'[]')}catch(e){}
+function save(){localStorage.hist=JSON.stringify(hist.slice(-40))}
+function add(h,c,keep=true){const d=document.createElement('div');d.className='b '+c;d.innerHTML=h;$('m').appendChild(d);$('m').scrollTop=1e9;if(keep){hist.push([h,c]);save()}return d}
+function link(f){return '<a class=dl href="/files/outputs/'+encodeURIComponent(f)+'" target=_blank rel=noopener>📄 '+esc(f)+'</a>'}
+if(hist.length)hist.forEach(([h,c])=>add(h,c,false));else add("Bonjour. Dis-moi quoi faire (ex. : « fais-moi un rapport Excel de 10 lignes »). Touche 📎 pour envoyer une photo ou un fichier.",'a',false);
+function autosize(){const t=$('t');t.style.height='auto';t.style.height=Math.min(t.scrollHeight,160)+'px'}$('t').oninput=autosize;
+let busy=false;
+async function poll(job,w){for(;;){await new Promise(r=>setTimeout(r,2500));let j;try{j=await(await api('/api/job/'+job)).json()}catch(e){continue}
+ if(j.done){let h=esc(j.reply);(j.files||[]).forEach(f=>h+=link(f));w.innerHTML=h;hist.push([h,'a']);save();localStorage.removeItem('pending');files();busy=false;$('go').disabled=false;return}}}
+async function send(){const msg=$('t').value.trim();if(!msg||busy)return;busy=true;$('go').disabled=true;$('t').value='';autosize();add(esc(msg),'u');
+ const w=add('… en cours (10 s à quelques minutes ; tu peux changer d\'app, je continue)','a',false);
+ try{const r=await J('/api/send',{sid,message:msg});localStorage.pending=JSON.stringify({job:r.job});poll(r.job,w)}catch(e){w.textContent='Erreur réseau, réessaie.';busy=false;$('go').disabled=false}}
+if(localStorage.pending){try{const p=JSON.parse(localStorage.pending);busy=true;$('go').disabled=true;poll(p.job,add('… reprise de la tâche en cours','a',false))}catch(e){localStorage.removeItem('pending')}}
+$('go').onclick=send;$('t').onkeydown=e=>{if(!coarse&&e.key=='Enter'&&!e.shiftKey){e.preventDefault();send()}};
+$('clip').onclick=()=>$('up').click();
+$('up').onchange=async()=>{const fl=[...$('up').files];for(let i=0;i<fl.length;i++){const f=fl[i],w=add('📎 Envoi de '+esc(f.name)+' ('+(i+1)+'/'+fl.length+')…','a',false);const fd=new FormData();fd.append('file',f);
+  try{const r=await api('/api/upload',{method:'POST',body:fd});if(!r.ok)throw await r.text();const j=await r.json();w.innerHTML='📎 Reçu : '+esc(j.saved)+(j.converted?' (converti en JPEG)':'')+'. Dis-moi quoi en faire.';hist.push([w.innerHTML,'a']);save()}catch(e){w.textContent='❌ Échec de l\'envoi de '+f.name+' : '+String(e).slice(0,120)}}
+  $('up').value='';files()};
+async function files(){const j=await(await api('/api/files')).json();const L=(k,a)=>a.map(f=>'<a href="/files/'+k+'/'+encodeURIComponent(f)+'" target=_blank rel=noopener>'+esc(f)+'</a>').join('')||'<span class=mut>(aucun pour l\'instant)</span>';$('fo').innerHTML=L('outputs',j.outputs);$('fu').innerHTML=L('uploads',j.uploads)}
+async function keys(){const j=await(await api('/api/settings')).json();$('ks').innerHTML=j.keys.map(k=>'<div class=k>'+esc(k.name)+' : <span class='+(k.set?'ok':'no')+'>'+(k.set?'enregistrée':'manquante')+'</span></div>').join('')}
+async function sk(){await J('/api/settings',{name:$('kn').value,value:$('kv').value});$('kv').value='';keys();stat()}
+async function stat(){const j=await(await api('/api/status')).json();$('st').textContent=j.llm=='openrouter'?'● prêt':'cerveau provisoire'}
+async function mails(){const j=await(await api('/api/mail')).json();$('accts').innerHTML=j.accounts.map(a=>'<div class=acct><span>'+esc(a.label)+'<br><span class=mut>'+esc(a.user)+'</span></span><span><button class="s g" onclick="testMail(\''+a.id+'\')">Tester</button> <button class="s r" onclick="delMail(\''+a.id+'\')">Retirer</button></span></div>').join('')||'Aucun compte branché.'}
+$('mp').onchange=()=>{$('mh').style.display=$('mp').value=='other'?'block':'none'};
+async function testMail(id){$('mr').textContent='Test de connexion…';const j=await J('/api/mail/test',{id});$('mr').innerHTML=j.ok?'<span class=ok>✅ Connexion réussie ('+j.messages+' messages dans la boîte de réception). Rien n\'a été lu ni modifié.</span>':'<span class=no>❌ '+esc(j.error)+'</span>'}
+async function addMail(){const r=await api('/api/mail',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:$('mp').value,host:$('mh').value,user:$('mu').value,password:$('mw').value,label:$('ml').value})});
+ if(!r.ok){const e=await r.json().catch(()=>({detail:'erreur'}));$('mr').innerHTML='<span class=no>❌ '+esc(e.detail||'erreur')+'</span>';return}
+ const j=await r.json();$('mw').value='';await mails();testMail(j.id)}
+async function delMail(id){if(!confirm('Retirer ce compte courriel de l\'agent ?'))return;await J('/api/mail/delete',{id});mails()}
+async function name(){const j=await(await api('/api/name')).json();$('ni').value=j.name==j.default?'':j.name;$('ni').placeholder=j.default}
+async function saveName(){const j=await J('/api/name',{name:$('ni').value});$('nm').textContent=j.name;document.title=j.name;document.querySelector('meta[name=apple-mobile-web-app-title]').content=j.name;$('nr').textContent='Enregistré. Pour l\'icône de l\'écran d\'accueil, retire-la puis ajoute-la de nouveau.'}
+$('menu').onclick=()=>$('side').classList.add('open');$('closeside').onclick=()=>$('side').classList.remove('open');
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){files()}});
+files();keys();stat();mails();name();
+</script></body></html>

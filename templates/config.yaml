@@ -9,8 +9,11 @@ platform_toolsets:
     - code_execution
     - file
     - memory
+    - skills
     - terminal
 mcp_servers:
   mail-readonly:
     command: python3
     args: [/app/mail_readonly.py]
+    env:
+      DATA_DIR: /data

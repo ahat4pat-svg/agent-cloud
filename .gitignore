@@ -5,3 +5,5 @@ home-complet/
 workdir/
 access-token*
 *.log
+mail-accounts.json
+*.pem
